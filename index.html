@@ -5798,6 +5798,13 @@ VH.on("fav",()=>{try{if(!$("panel-list").hidden)deco()}catch(e){}});
 .nomi-followup>summary:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .nomi-followup .ai-answer-tools{margin:3px 0 8px}
 @media(max-width:480px){.ai-box:has(#aiLog){padding-inline:12px}.nomi-bilingual .ai-example-controls{margin-left:0}}
+/* Let answers wrap beneath their first word and keep wide comparisons scrollable. */
+.nomi-prose .ai-choice{display:grid;grid-template-columns:2rem minmax(0,1fr);gap:.7em;align-items:start;line-height:1.45;padding:.65em .8em}
+.nomi-prose .ai-choice>span{min-width:0;align-self:center;text-wrap:pretty}
+.nomi-prose .ai-table-scroll{width:100%;box-sizing:border-box}
+.nomi-prose .ai-table-scroll :is(th,td){line-height:1.45;padding:.6em .75em}
+.nomi-prose .ai-table-scroll th{vertical-align:bottom}
+.nomi-prose .ai-table-scroll:focus-visible{outline:2px solid var(--ink)}
 </style>
 <script id="vh-marked">
 /* marked 17.0.5, MIT License, https://github.com/markedjs/marked */
