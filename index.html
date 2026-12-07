@@ -6314,7 +6314,12 @@ async function ask(text,visibleText,mode){
  }
 }
 
-function reset(){if(busy)return;hist=[];historyUnit=null;conversationPractice=false;practiceMode=false;log.innerHTML="";add("bot",HELLO);msg.textContent="";setBusy(false)}
+function addWelcome(){
+ const greeting=add("bot",HELLO);
+ const prose=document.createElement("div");prose.className="nomi-prose";
+ prose.append(...greeting.childNodes);greeting.append(prose);
+}
+function reset(){if(busy)return;hist=[];historyUnit=null;conversationPractice=false;practiceMode=false;log.innerHTML="";addWelcome();msg.textContent="";setBusy(false)}
 function show(){try{const u=unit();sub.textContent="Đang dùng từ vựng Unit "+u.no+" · "+u.name+"."}catch(e){}}
 
 const chips=$("aiChips");
@@ -6504,7 +6509,7 @@ async function complete(prompt,opts={}){
 }
 
 window.VHAI={show:show,ask:ask,reset:reset,sheet:openSheet,complete:complete,syncWordQuizRegen,renderSpeed:paintSpeed,generateVerifiedQuiz:createValidWordQuiz};
-add("bot",HELLO);show();
+addWelcome();show();
 }catch(e){console.warn("ai-chat",e)}})();
 </script>
 <style id="vh-image-ai-style">
