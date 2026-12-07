@@ -5798,7 +5798,9 @@ VH.on("fav",()=>{try{if(!$("panel-list").hidden)deco()}catch(e){}});
 .nomi-followup>summary:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .nomi-followup .ai-answer-tools{margin:3px 0 8px}
 @media(max-width:480px){.ai-box:has(#aiLog){padding-inline:12px}.nomi-bilingual .ai-example-controls{margin-left:0}}
-/* Let answers wrap beneath their first word and keep wide comparisons scrollable. */
+.nomi-ipa{margin:.1em 0;color:var(--muted);font-size:.83em}.nomi-ipa summary{width:fit-content;cursor:pointer;color:var(--ink);font-weight:700;padding:.25em 0}.nomi-ipa>div{padding:.15em 0}
+.nomi-prose li>.nomi-bilingual{margin:.45em 0 .75em}
+ /* Let answers wrap beneath their first word and keep wide comparisons scrollable. */
 .nomi-prose .ai-choice{display:grid;grid-template-columns:2rem minmax(0,1fr);gap:.7em;align-items:start;line-height:1.45;padding:.65em .8em}
 .nomi-prose .ai-choice>span{min-width:0;align-self:center;text-wrap:pretty}
 .nomi-prose .ai-table-scroll{width:100%;box-sizing:border-box}
@@ -5983,11 +5985,15 @@ function finishAnswer(root){
 }
 function enhanceAiAnswer(root,answer,interactiveQuiz=false,kind=''){
  root.querySelectorAll('p').forEach(p=>{if(!p.textContent.trim()&&!p.querySelector('input,img,button'))p.remove()});
+ const startsTranslation=node=>/^\s*(?:dịch|bản dịch|translation)\s*[:：]/i.test(node?.textContent||'');
+ for(const item of root.querySelectorAll('li')){
+  if(item.querySelector('p,ul,ol')||![...item.querySelectorAll(':scope > br')].some(br=>startsTranslation(br.nextSibling)))continue;
+  const paragraph=document.createElement('p');paragraph.append(...item.childNodes);item.append(paragraph);
+ }
  // A translation can follow its example after a soft break or a blank line.
  for(const paragraph of root.querySelectorAll('p')){
   if(paragraph.closest('blockquote,pre,table'))continue;
   const breaks=[...paragraph.querySelectorAll(':scope > br')];
-  const startsTranslation=node=>/^\s*(?:dịch|bản dịch|translation)\s*[:：]/i.test(node?.textContent||'');
   if(!breaks.some(br=>startsTranslation(br.nextSibling)))continue;
   let current=paragraph;
   for(const br of breaks){
@@ -5996,6 +6002,20 @@ function enhanceAiAnswer(root,answer,interactiveQuiz=false,kind=''){
    while(br.nextSibling)following.append(br.nextSibling);
    br.remove();current.after(following);current=following;
   }
+ }
+ const pronunciations=new WeakMap();
+ for(const paragraph of root.querySelectorAll('p')){
+  const translation=paragraph.nextElementSibling;
+  if(!translation?.matches('p')||!startsTranslation(translation)||paragraph.closest('blockquote,pre,table'))continue;
+  const lines=[];
+  for(const term of paragraph.querySelectorAll('strong')){
+   const next=term.nextSibling;
+   if(next?.nodeType!==Node.TEXT_NODE)continue;
+   const ipa=next.data.match(/^\s*\/([\p{L}ˈˌːˑ. '’()\-\p{M}]+)\//u);
+   if(!ipa)continue;
+   lines.push(term.textContent+'  /'+ipa[1]+'/');next.data=next.data.slice(ipa[0].length);
+  }
+  if(lines.length)pronunciations.set(translation,lines);
  }
  // Chỉ tách đoạn chứa các lựa chọn quiz; giữ nguyên xuống dòng Markdown khác.
  if(interactiveQuiz)root.querySelectorAll('p').forEach(paragraph=>{
@@ -6073,7 +6093,7 @@ function enhanceAiAnswer(root,answer,interactiveQuiz=false,kind=''){
   const play=document.createElement('button');play.type='button';play.className='ai-word-play';play.setAttribute('aria-label','Nghe '+phrase);play.title='Nghe '+phrase;play.innerHTML=aiSpeakerIcon;play.addEventListener('click',()=>speak(phrase));node.append(' ',play);
  });
  root.querySelectorAll('p,li').forEach(node=>{
-  if(node.closest('pre,code,.ai-choice-list,blockquote,table')||node.parentElement?.closest('li')||node.querySelector('br,ul,ol,code,a,input,.ai-example-play'))return;
+  if(node.closest('pre,code,.ai-choice-list,blockquote,table')||node.querySelector('p,br,ul,ol,code,a,input,.ai-example-play'))return;
   // Keep expressive emoji on screen and pass only the sentence to the voice.
   const value=node.textContent.replace(/(?:[#*0-9]\uFE0F?\u20E3|[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\uFE0F\u200D])+/gu,' ').replace(/\s+/g,' ').trim();
   if(value.length<5||value.length>220||!/[A-Za-z]/.test(value)||/[À-ỹ]/u.test(value))return;
@@ -6128,7 +6148,7 @@ function enhanceAiAnswer(root,answer,interactiveQuiz=false,kind=''){
  }
  // Bản dịch vẫn hiện sẵn; học sinh có thể tự ẩn để kiểm tra khả năng nhớ.
  root.querySelectorAll('p,li').forEach(node=>{
-  if(node.closest('.ai-choice-list,pre,code,li,blockquote,table')||node.querySelector('.ai-example,ul,ol'))return;
+  if(node.matches('li')||node.closest('.ai-choice-list,pre,code,blockquote,table')||node.querySelector('.ai-example,ul,ol'))return;
   const value=node.textContent.trim();
   if(/^(?:nghĩa|dịch|bản dịch|translation)\s*[:：]/i.test(value)){
    const content=document.createElement('span');content.className='ai-translation-content';
@@ -6138,12 +6158,18 @@ function enhanceAiAnswer(root,answer,interactiveQuiz=false,kind=''){
    toggle.onclick=()=>{content.hidden=!content.hidden;toggle.textContent=content.hidden?'Hiện bản dịch':'Ẩn bản dịch';toggle.setAttribute('aria-expanded',String(!content.hidden))};
    const previous=node.previousElementSibling;
    const example=previous?.matches('p')&&previous.firstElementChild?.matches('.ai-example')&&previous.children.length===1?previous.firstElementChild:null;
+   const lines=pronunciations.get(node);
+   const notes=lines?document.createElement('details'):null;
+   if(notes){
+    notes.className='nomi-ipa';const title=document.createElement('summary');title.textContent='Phiên âm';notes.append(title);
+    for(const line of lines){const entry=document.createElement('div');entry.textContent=line;notes.append(entry)}
+   }
    if(example){
     const pair=document.createElement('div');pair.className='nomi-bilingual';
     const controls=example.querySelector('.ai-example-controls');
-    previous.before(pair);pair.append(example,content,controls);controls.append(toggle);
+    previous.before(pair);pair.append(example,content,controls);controls.append(toggle);if(notes)pair.append(notes);
     previous.remove();node.remove();
-   }else{box.append(content,toggle);node.replaceWith(box)}
+   }else{box.append(content,toggle);if(notes)box.append(notes);node.replaceWith(box)}
   }else if(/^correction\s*[:：]/i.test(value)){node.classList.add('ai-correction')}
  });
  // Bài điền và câu trả lời mở được nộp ngay bên dưới câu hỏi.
